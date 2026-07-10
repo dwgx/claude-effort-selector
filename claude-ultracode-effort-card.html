@@ -1,0 +1,1564 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claude Ultracode Effort Card</title>
+  <style>
+    :root {
+      --accent-text: #c084fc;
+      --accent-glow-strong: rgba(168, 85, 247, 0.6);
+      --accent-glow-mid: rgba(168, 85, 247, 0.5);
+      --accent-glow-soft: rgba(168, 85, 247, 0.25);
+      --grid-line: rgba(214, 199, 180, 0.045);
+      --panel-bg: rgba(37, 35, 31, 0.92);
+      --panel-bg-solid: rgba(39, 37, 33, 0.98);
+      --panel-border: rgba(235, 224, 209, 0.15);
+      --track-bg-a: #111113;
+      --track-bg-b: #0a0a0b;
+      --app-bg: #1f1e1b;
+      --app-bg-soft: #262520;
+      --app-surface: #2c2b27;
+      --app-surface-raised: #32312d;
+      --app-line: rgba(235, 224, 209, 0.1);
+      --app-line-strong: rgba(235, 224, 209, 0.16);
+      --app-text: #f1ede6;
+      --app-text-muted: #aaa29a;
+      --app-text-faint: #756e67;
+      --claude-accent: #d97757;
+      --claude-accent-soft: rgba(217, 119, 87, 0.18);
+    }
+
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background:
+        radial-gradient(ellipse at 50% 38%, rgba(235, 224, 209, 0.06), transparent 48%),
+        radial-gradient(ellipse at 16% 14%, rgba(217, 119, 87, 0.045), transparent 34%),
+        linear-gradient(180deg, #25231f 0%, #1f1e1b 52%, #1a1917 100%);
+      background-repeat: no-repeat;
+      background-size: cover;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 28px;
+      font-family: "DM Sans", -apple-system, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .theme-switcher {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 20;
+      width: 182px;
+    }
+
+    .theme-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border: 1px solid var(--panel-border);
+      border-radius: 11px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.018)),
+        var(--panel-bg);
+      box-shadow:
+        0 14px 32px rgba(0, 0, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(14px);
+      color: var(--app-text);
+      font: inherit;
+      cursor: pointer;
+      outline: none;
+      transition:
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.18s ease;
+    }
+
+    .theme-trigger:hover,
+    .theme-switcher.open .theme-trigger {
+      border-color: rgba(235, 224, 209, 0.28);
+      box-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.32),
+        0 0 0 2px rgba(235, 224, 209, 0.055),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .theme-trigger:active {
+      transform: translateY(1px);
+    }
+
+    .theme-trigger:focus-visible {
+      border-color: var(--claude-accent);
+      box-shadow:
+        0 0 0 3px var(--claude-accent-soft),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .theme-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent-text);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.18),
+        0 0 11px color-mix(in srgb, var(--accent-glow-mid) 72%, transparent);
+      flex: 0 0 auto;
+    }
+
+    .theme-label {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--app-text);
+      overflow: hidden;
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .theme-chevron {
+      width: 14px;
+      height: 14px;
+      position: relative;
+      flex: 0 0 auto;
+      opacity: 0.78;
+      color: #c3b8ab;
+      transition: transform 0.18s ease;
+    }
+
+    .theme-chevron::before {
+      content: "";
+      position: absolute;
+      left: 3px;
+      top: 4px;
+      width: 7px;
+      height: 7px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(45deg);
+    }
+
+    .theme-switcher.open .theme-chevron {
+      transform: rotate(180deg);
+    }
+
+    .theme-menu {
+      position: absolute;
+      top: calc(100% + 7px);
+      right: 0;
+      width: 100%;
+      padding: 5px;
+      border: 1px solid rgba(235, 224, 209, 0.15);
+      border-radius: 12px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02)),
+        var(--panel-bg-solid);
+      box-shadow:
+        0 22px 48px rgba(0, 0, 0, 0.46),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(18px);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-6px) scale(0.98);
+      transform-origin: top right;
+      transition:
+        opacity 0.16s ease,
+        transform 0.16s ease;
+    }
+
+    .theme-switcher.open .theme-menu {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    .theme-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 31px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: rgba(241, 237, 230, 0.82);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 650;
+      line-height: 1;
+      padding: 7px 8px;
+      cursor: pointer;
+      outline: none;
+      text-align: left;
+      transition:
+        background-color 0.14s ease,
+        color 0.14s ease,
+        transform 0.14s ease;
+    }
+
+    .theme-option:hover,
+    .theme-option.focused {
+      background: rgba(235, 224, 209, 0.065);
+      color: var(--app-text);
+    }
+
+    .theme-option:active {
+      transform: scale(0.985);
+    }
+
+    .theme-option.selected {
+      background:
+        linear-gradient(90deg, rgba(235, 224, 209, 0.105), rgba(235, 224, 209, 0.05));
+      color: var(--app-text);
+    }
+
+    .theme-option-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.16),
+        0 0 9px currentColor;
+      flex: 0 0 auto;
+    }
+
+    .theme-option-label {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .theme-option-check {
+      width: 12px;
+      height: 12px;
+      position: relative;
+      flex: 0 0 auto;
+      opacity: 0;
+    }
+
+    .theme-option.selected .theme-option-check {
+      opacity: 1;
+    }
+
+    .theme-option-check::before {
+      content: "";
+      position: absolute;
+      left: 3px;
+      top: 1px;
+      width: 5px;
+      height: 8px;
+      border-right: 2px solid var(--claude-accent);
+      border-bottom: 2px solid var(--claude-accent);
+      transform: rotate(45deg);
+    }
+
+    .squircle-clip {
+      position: absolute;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    .card-shadow {
+      filter:
+        drop-shadow(0 18px 36px rgba(0, 0, 0, 0.28))
+        drop-shadow(0 5px 14px rgba(0, 0, 0, 0.18));
+      transition: filter 0.2s ease;
+    }
+
+    .card {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012)),
+        rgba(31, 29, 26, 0.94);
+      width: 376px;
+      border: 1px solid rgba(235, 224, 209, 0.12);
+      border-radius: 18px;
+      padding: 18px 20px 16px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.05),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+      user-select: none;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 16px;
+      font-weight: 500;
+      perspective: 280px;
+      perspective-origin: center 120%;
+    }
+
+    .label-text {
+      color: var(--app-text);
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .status-text {
+      position: relative;
+      display: inline-grid;
+      min-width: 9ch;
+      color: var(--app-text-muted);
+      transition: color 0.3s, text-shadow 0.3s;
+      will-change: transform, opacity, filter;
+      isolation: isolate;
+      line-height: 1.3;
+      text-align: left;
+      vertical-align: middle;
+      transform-origin: center bottom;
+      transform: rotateX(0deg) translateY(0);
+    }
+
+    .status-text-value {
+      grid-area: 1 / 1;
+      display: inline-block;
+      position: relative;
+      will-change: transform, opacity, filter;
+      z-index: 1;
+    }
+
+    .status-text::before {
+      content: attr(data-ghost);
+      position: absolute;
+      inset: 0 auto auto 0;
+      color: var(--app-text-muted);
+      opacity: 0;
+      text-shadow: none;
+      font-weight: 500;
+      white-space: nowrap;
+      will-change: transform, opacity, filter;
+      z-index: 2;
+    }
+
+    .status-text[data-ghost-active="true"]::before {
+      color: var(--accent-text);
+      text-shadow: 0 0 12px var(--accent-glow-strong);
+      font-weight: 600;
+    }
+
+    .status-text.glowing {
+      color: var(--accent-text);
+      text-shadow: 0 0 12px var(--accent-glow-strong);
+      font-weight: 600;
+    }
+
+    @keyframes statusValueBlurIn {
+      0% {
+        opacity: 0;
+        filter: blur(6px);
+      }
+
+      48% {
+        opacity: 0.92;
+        filter: blur(2px);
+      }
+
+      100% {
+        opacity: 1;
+        filter: blur(0);
+      }
+    }
+
+    @keyframes statusGhostBlurOut {
+      0% {
+        opacity: 0.62;
+        filter: blur(0);
+      }
+
+      100% {
+        opacity: 0;
+        filter: blur(7px);
+      }
+    }
+
+    .status-text.morphing .status-text-value {
+      animation: statusValueBlurIn 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+
+    .status-text.morphing::before {
+      animation: statusGhostBlurOut 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .status-text.morphing .status-text-value,
+      .status-text.morphing::before {
+        animation: none;
+      }
+    }
+
+    .help-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--app-text-muted);
+      transition: color 0.2s;
+      line-height: 1;
+      padding: 0;
+    }
+
+    .help-btn:hover {
+      color: var(--app-text);
+    }
+
+    .help-btn svg {
+      height: 18px;
+      width: auto;
+      display: block;
+      flex-shrink: 0;
+      shape-rendering: geometricPrecision;
+    }
+
+    .scale-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 800;
+      color: #c8beb2;
+      margin-bottom: 7px;
+      letter-spacing: 0;
+    }
+
+    .track-wrapper {
+      position: relative;
+      height: 30px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(235, 224, 209, 0.095);
+      background: rgba(15, 14, 12, 0.92);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32);
+      isolation: isolate;
+    }
+
+    .track-bg {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, var(--track-bg-a), var(--track-bg-b));
+      z-index: 0;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0;
+      mix-blend-mode: screen;
+      z-index: 2;
+      transition: opacity 0.3s;
+    }
+
+    .track-wrapper.active canvas {
+      opacity: 1;
+      z-index: 4;
+    }
+
+    .dots-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .dot {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(190, 179, 166, 0.34);
+      top: 50%;
+      transform: translateY(-50%);
+      transition: opacity 0.6s;
+    }
+
+    .track-wrapper.active .dot {
+      opacity: 0.25;
+    }
+
+    .track-wrapper.full .dot {
+      opacity: 0;
+    }
+
+    .dot:nth-child(1) {
+      left: 10%;
+    }
+
+    .dot:nth-child(2) {
+      left: 30%;
+    }
+
+    .dot:nth-child(3) {
+      left: 50%;
+    }
+
+    .dot:nth-child(4) {
+      left: 70%;
+    }
+
+    .dot:nth-child(5) {
+      left: 90%;
+    }
+    input[type="range"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      -webkit-appearance: none;
+      appearance: none;
+      cursor: pointer;
+      z-index: 5;
+      outline: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 29px;
+      height: 29px;
+      border-radius: 10px;
+      background: linear-gradient(170deg, #ffffff 0%, #f0f0f2 40%, #e4e4e6 100%);
+      border: 0.5px solid rgba(0, 0, 0, 0.08);
+      box-shadow:
+        0 0.5px 1px rgba(0, 0, 0, 0.18),
+        0 2px 6px rgba(0, 0, 0, 0.25),
+        0 6px 16px rgba(0, 0, 0, 0.12),
+        inset 0 0.5px 0 rgba(255, 255, 255, 0.85),
+        inset 0 -0.5px 0 rgba(0, 0, 0, 0.06);
+      cursor: grab;
+      transition: box-shadow 0.4s ease, transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(0.95);
+      box-shadow:
+        0 0.5px 1px rgba(0, 0, 0, 0.2),
+        0 1px 3px rgba(0, 0, 0, 0.3),
+        0 3px 8px rgba(0, 0, 0, 0.15),
+        inset 0 0.5px 0 rgba(255, 255, 255, 0.7),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+    }
+
+    input[type="range"].glowing::-webkit-slider-thumb {
+      box-shadow:
+        0 0.5px 1px rgba(0, 0, 0, 0.18),
+        0 2px 6px rgba(0, 0, 0, 0.25),
+        0 6px 16px rgba(0, 0, 0, 0.12),
+        0 0 28px var(--accent-glow-mid),
+        0 0 50px var(--accent-glow-soft),
+        inset 0 0.5px 0 rgba(255, 255, 255, 0.85),
+        inset 0 -0.5px 0 rgba(0, 0, 0, 0.06);
+    }
+
+    input[type="range"].glowing::-webkit-slider-thumb:active {
+      box-shadow:
+        0 0.5px 1px rgba(0, 0, 0, 0.2),
+        0 1px 3px rgba(0, 0, 0, 0.3),
+        0 3px 8px rgba(0, 0, 0, 0.15),
+        0 0 32px var(--accent-glow-strong),
+        0 0 56px var(--accent-glow-soft),
+        inset 0 0.5px 0 rgba(255, 255, 255, 0.7),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 9px;
+      background: linear-gradient(170deg, #ffffff 0%, #f0f0f2 40%, #e4e4e6 100%);
+      border: 0.5px solid rgba(0, 0, 0, 0.08);
+      box-shadow:
+        0 0.5px 1px rgba(0, 0, 0, 0.18),
+        0 2px 6px rgba(0, 0, 0, 0.25),
+        0 6px 16px rgba(0, 0, 0, 0.12);
+      cursor: grab;
+      transition: box-shadow 0.4s ease;
+    }
+
+    input[type="range"]::-moz-range-thumb:active {
+      cursor: grabbing;
+      transform: scale(0.95);
+    }
+
+    input[type="range"].glowing::-moz-range-thumb {
+      box-shadow:
+        0 0.5px 1px rgba(0, 0, 0, 0.18),
+        0 2px 6px rgba(0, 0, 0, 0.25),
+        0 6px 16px rgba(0, 0, 0, 0.12),
+        0 0 28px var(--accent-glow-mid),
+        0 0 50px var(--accent-glow-soft);
+    }
+
+    input[type="range"].glowing::-moz-range-thumb:active {
+      box-shadow:
+        0 0.5px 1px rgba(0, 0, 0, 0.2),
+        0 1px 3px rgba(0, 0, 0, 0.3),
+        0 3px 8px rgba(0, 0, 0, 0.15),
+        0 0 32px var(--accent-glow-strong),
+        0 0 56px var(--accent-glow-soft);
+    }
+
+    input[type="range"]::-moz-range-track {
+      background: transparent;
+      border: none;
+      height: 30px;
+    }
+
+  </style>
+</head>
+<body>
+  <div class="theme-switcher">
+    <button
+      id="themeTrigger"
+      class="theme-trigger"
+      type="button"
+      aria-haspopup="listbox"
+      aria-expanded="false"
+      aria-controls="themeMenu"
+    >
+      <span id="themeSwatch" class="theme-swatch" aria-hidden="true"></span>
+      <span id="themeLabel" class="theme-label"></span>
+      <span class="theme-chevron" aria-hidden="true"></span>
+    </button>
+    <div id="themeMenu" class="theme-menu" role="listbox" aria-label="Color template"></div>
+  </div>
+
+  <svg class="squircle-clip" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <clipPath id="squircle-demo" clipPathUnits="objectBoundingBox">
+        <path d="M 0.053,0 C 0.029,0 0.012,0.008 0.005,0.02 C 0.002,0.028 0,0.038 0,0.053 L 0,0.947 C 0,0.962 0.002,0.972 0.005,0.98 C 0.012,0.992 0.029,1 0.053,1 L 0.947,1 C 0.971,1 0.988,0.992 0.995,0.98 C 0.998,0.972 1,0.962 1,0.947 L 1,0.053 C 1,0.038 0.998,0.028 0.995,0.02 C 0.988,0.008 0.971,0 0.947,0 Z"></path>
+      </clipPath>
+      <clipPath id="squircle-track-demo" clipPathUnits="objectBoundingBox">
+        <path d="M 0.033,0 C 0.018,0 0.007,0.012 0.003,0.035 C 0.001,0.055 0,0.1 0,0.15 L 0,0.85 C 0,0.9 0.001,0.945 0.003,0.965 C 0.007,0.988 0.018,1 0.033,1 L 0.967,1 C 0.982,1 0.993,0.988 0.997,0.965 C 0.999,0.945 1,0.9 1,0.85 L 1,0.15 C 1,0.1 0.999,0.055 0.997,0.035 C 0.993,0.012 0.982,0 0.967,0 Z"></path>
+      </clipPath>
+    </defs>
+  </svg>
+
+  <div class="card-shadow">
+    <div class="card" style="clip-path: url(#squircle-demo);">
+      <div class="header">
+        <div class="header-left">
+          <span class="label-text">Effort</span>
+          <span id="statusText" class="status-text"><span id="statusTextValue" class="status-text-value">High</span></span>
+        </div>
+        <div class="help-btn">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+               stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z">
+            </path>
+          </svg>
+        </div>
+      </div>
+
+      <div class="scale-labels">
+        <span>Faster</span>
+        <span>Smarter</span>
+      </div>
+
+      <div id="trackWrapper" class="track-wrapper" style="clip-path: url(#squircle-track-demo);">
+        <div class="track-bg"></div>
+        <div class="dots-layer">
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+        </div>
+        <canvas id="fireCanvas"></canvas>
+        <input id="slider" type="range" min="0" max="100" value="70">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const VERT = `#version 300 es
+      layout(location=0) in vec2 a_pos;
+      out vec2 v_uv;
+      void main(){ v_uv=a_pos*0.5+0.5; gl_Position=vec4(a_pos,0.0,1.0); }
+    `;
+
+    const FRAG_SIM = `#version 300 es
+      precision highp float;
+      in vec2 v_uv; out vec4 fc;
+      uniform float u_time, u_slider, u_elapsed;
+      uniform vec3 u_ember, u_glow, u_core;
+      uniform sampler2D u_back;
+      float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      void main(){
+        vec2 uv=v_uv;
+        vec2 g=uv*vec2(72.0,6.0);
+        vec2 id=floor(g);
+        vec2 cf=fract(g);
+        float h=hash(id);
+        vec2 ap=abs(cf-0.5);
+        float cell=smoothstep(0.34,0.22,max(ap.x*0.9,ap.y));
+        vec3 prev=texture(u_back,uv).rgb;
+        float fade_mask = smoothstep(0.0, 0.45, uv.x);
+        vec3 decay = prev * 0.90 * fade_mask;
+        float act=smoothstep(0.95,1.0,u_slider);
+        if(act<0.01||u_elapsed<0.0){ fc=vec4(decay,1.0); return; }
+        float t=u_time;
+        float cellDelay = h * 1.2;
+        float cellAge   = max(u_elapsed - cellDelay, 0.0);
+        float ignited   = step(0.001, cellAge);
+        float cellSpd   = 0.85 + h * 0.30;
+        float eased = 1.0 - pow(1.0 - clamp(cellAge / 2.5, 0.0, 1.0), 3.0);
+        float dist  = eased * u_slider * cellSpd * ignited;
+        float cellOff = (h - 0.5) * 0.05;
+        float front   = max(u_slider - dist - cellOff, 0.02);
+        float tail    = max(u_slider - front, 0.001);
+        float inZ   = step(front - 0.003, uv.x) * step(uv.x, u_slider + 0.003);
+        float dn    = clamp(max(u_slider - uv.x, 0.0) / tail, 0.0, 1.0);
+        float bright = pow(1.0 - dn, 0.65);
+        bright = max(bright, 0.04 * ignited) * inZ;
+        bright *= 1.0 - smoothstep(0.94, 1.05, dn);
+        float es = mix(0.15, 0.5, min(u_elapsed / 1.0, 1.0));
+        float vy = abs(uv.y - 0.5) * 2.0;
+        float vf = pow(max(1.0 - vy * vy * 0.45, 0.0), 0.75);
+        float ts = mix(0.85, 1.0, min(u_elapsed / 1.5, 1.0));
+        float f1 = sin(uv.x * 30.0 + t * 15.0 * ts + h * 6.28);
+        float f2 = sin(uv.x * 17.0 + t * 8.0 * ts + h * 3.14);
+        float f3 = sin(uv.x * 52.0 + t * 25.0 * ts + h * 10.0);
+        float flame = smoothstep(0.08, 0.92, (f1 + f2 * 0.5 + f3 * 0.25) * 0.35 + 0.5);
+        float r1 = sin(dn * 16.0 - t * 5.0 * ts + h * 3.0);
+        float r2 = sin(dn * 8.0 - t * 2.5 * ts + h * 5.0);
+        float rhythm = smoothstep(-0.15, 0.55, r1) * (r2 * 0.5 + 0.5);
+        rhythm = pow(max(rhythm, 0.0), 1.2);
+        float avgSpd = dist / max(cellAge, 0.001);
+        float age    = max(cellAge - max(u_slider - uv.x, 0.0) / max(avgSpd, 0.001), 0.0);
+        float flash  = step(0.0, age) * exp(-age * 3.2);
+        float sp  = fract(t * (0.38 + h * 0.15) + h * 7.0);
+        float sX  = u_slider - sp * tail;
+        float sY  = 0.5 + sin(sp * 11.0 + h * 6.28) * 0.28;
+        float spark = smoothstep(0.014, 0.0, abs(uv.x - sX))
+                    * smoothstep(0.18, 0.0, abs(uv.y - sY))
+                    * (1.0 - sp) * (1.0 - sp) * es;
+        float energy = bright * vf * (flame * 0.42 + rhythm * 0.38)
+                     + flash * bright * vf * 0.55
+                     + spark * 0.7 * inZ;
+        energy *= es;
+        float edgeBase = exp(-pow((uv.x - front) * 18.0, 2.0));
+        float ef1 = sin(uv.x * 45.0 + t * 20.0 * ts + h * 6.28) * 0.5 + 0.5;
+        float ef2 = sin(uv.x * 28.0 + t * 11.0 * ts + h * 3.14) * 0.5 + 0.5;
+        float edge = edgeBase * (0.25 + ef1 * ef2 * 1.5) * 1.6 * act * es;
+        float leadD    = front - uv.x;
+        float leadZone = smoothstep(0.07, 0.0, leadD) * step(0.0, leadD) * vf;
+        float h2       = hash(id + vec2(99.0, 33.0));
+        float leadF    = sin(leadD * 100.0 + t * 20.0 * ts + h2 * 6.28) * 0.5 + 0.5;
+        float leadSpark = leadZone * step(0.6, h2) * leadF * act * es * 0.5;
+        float total = energy + edge + leadSpark;
+        vec3 ember = u_ember;
+        vec3 wpur  = u_glow;
+        vec3 wht   = u_core;
+        float temp = 1.0 - dn;
+        vec3 col   = mix(ember, wpur, temp);
+        col        = mix(col, wht, pow(temp, 4.5));
+        col       *= total;
+        float pulse = sin(t * 2.8) * 0.15 + 1.0;
+        float core  = exp(-pow((uv.x - u_slider) * 16.0, 2.0));
+        col += wht * core * 2.2 * pulse * act * es;
+        col += wpur * exp(-pow((uv.x - u_slider) * 3.5, 2.0)) * 0.12 * act * es;
+        col *= cell;
+        col *= fade_mask;
+        fc = vec4(min(decay + col, vec3(1.5)), 1.0);
+      }
+    `;
+
+    const FRAG_BLUR = `#version 300 es
+      precision highp float;
+      in vec2 v_uv; out vec4 fc;
+      uniform sampler2D u_tex;
+      uniform vec2 u_dir, u_res;
+      uniform float u_ext;
+      vec3 s(vec2 uv){
+        vec3 c=texture(u_tex,uv).rgb;
+        return u_ext>0.5 && dot(c,vec3(0.2126,0.7152,0.0722))<0.3 ? vec3(0.0) : c;
+      }
+      void main(){
+        vec2 o=u_dir*1.8/u_res;
+        vec3 r=s(v_uv)*0.227027;
+        r+=s(v_uv+o)*0.194595;    r+=s(v_uv-o)*0.194595;
+        r+=s(v_uv+o*2.0)*0.121622;r+=s(v_uv-o*2.0)*0.121622;
+        r+=s(v_uv+o*3.0)*0.054054;r+=s(v_uv-o*3.0)*0.054054;
+        fc=vec4(r,1.0);
+      }
+    `;
+
+    const FRAG_COMP = `#version 300 es
+      precision highp float;
+      in vec2 v_uv; out vec4 fc;
+      uniform sampler2D u_scene, u_glow;
+      void main(){
+        vec3 s=texture(u_scene,v_uv).rgb;
+        vec3 g=texture(u_glow,v_uv).rgb;
+        fc=vec4(1.0-exp(-(s+g*1.2+s*g*0.35)*1.15),1.0);
+      }
+    `;
+    const canvasEl = document.getElementById("fireCanvas");
+    const sliderEl = document.getElementById("slider");
+    const statusTextEl = document.getElementById("statusText");
+    const statusTextValueEl = document.getElementById("statusTextValue");
+    const trackWrapperEl = document.getElementById("trackWrapper");
+    const themeSwitcherEl = document.querySelector(".theme-switcher");
+    const themeTriggerEl = document.getElementById("themeTrigger");
+    const themeLabelEl = document.getElementById("themeLabel");
+    const themeMenuEl = document.getElementById("themeMenu");
+    const themeSwatchEl = document.getElementById("themeSwatch");
+    const pageParams = new URLSearchParams(window.location.search);
+
+    const THEMES = {
+      violet: {
+        label: "Original Violet",
+        css: {
+          accentText: "#c084fc",
+          glowStrong: "rgba(168, 85, 247, 0.6)",
+          glowMid: "rgba(168, 85, 247, 0.5)",
+          glowSoft: "rgba(168, 85, 247, 0.25)",
+          gridLine: "rgba(168, 85, 247, 0.09)",
+          trackA: "#111113",
+          trackB: "#0a0a0b",
+        },
+        shader: {
+          ember: [0.28, 0.10, 0.58],
+          glow: [0.62, 0.32, 1.0],
+          core: [1.0, 0.94, 0.98],
+        },
+      },
+      ember: {
+        label: "Ember Orange",
+        css: {
+          accentText: "#fb923c",
+          glowStrong: "rgba(249, 115, 22, 0.62)",
+          glowMid: "rgba(249, 115, 22, 0.52)",
+          glowSoft: "rgba(251, 146, 60, 0.24)",
+          gridLine: "rgba(251, 146, 60, 0.08)",
+          trackA: "#15100d",
+          trackB: "#0b0908",
+        },
+        shader: {
+          ember: [0.50, 0.12, 0.03],
+          glow: [1.0, 0.38, 0.10],
+          core: [1.0, 0.93, 0.78],
+        },
+      },
+      solar: {
+        label: "Solar Gold",
+        css: {
+          accentText: "#facc15",
+          glowStrong: "rgba(250, 204, 21, 0.58)",
+          glowMid: "rgba(250, 204, 21, 0.46)",
+          glowSoft: "rgba(253, 224, 71, 0.22)",
+          gridLine: "rgba(250, 204, 21, 0.07)",
+          trackA: "#151407",
+          trackB: "#0b0a04",
+        },
+        shader: {
+          ember: [0.42, 0.24, 0.02],
+          glow: [1.0, 0.72, 0.08],
+          core: [1.0, 0.98, 0.82],
+        },
+      },
+      cyan: {
+        label: "Arc Cyan",
+        css: {
+          accentText: "#67e8f9",
+          glowStrong: "rgba(34, 211, 238, 0.58)",
+          glowMid: "rgba(34, 211, 238, 0.48)",
+          glowSoft: "rgba(103, 232, 249, 0.22)",
+          gridLine: "rgba(34, 211, 238, 0.08)",
+          trackA: "#071316",
+          trackB: "#050a0c",
+        },
+        shader: {
+          ember: [0.02, 0.22, 0.34],
+          glow: [0.15, 0.78, 1.0],
+          core: [0.88, 1.0, 1.0],
+        },
+      },
+      aurora: {
+        label: "Aurora Green",
+        css: {
+          accentText: "#86efac",
+          glowStrong: "rgba(34, 197, 94, 0.58)",
+          glowMid: "rgba(34, 197, 94, 0.48)",
+          glowSoft: "rgba(134, 239, 172, 0.22)",
+          gridLine: "rgba(34, 197, 94, 0.08)",
+          trackA: "#07140d",
+          trackB: "#050a07",
+        },
+        shader: {
+          ember: [0.02, 0.24, 0.10],
+          glow: [0.18, 0.88, 0.42],
+          core: [0.88, 1.0, 0.90],
+        },
+      },
+      ruby: {
+        label: "Ruby Pulse",
+        css: {
+          accentText: "#fb7185",
+          glowStrong: "rgba(244, 63, 94, 0.58)",
+          glowMid: "rgba(244, 63, 94, 0.48)",
+          glowSoft: "rgba(251, 113, 133, 0.22)",
+          gridLine: "rgba(244, 63, 94, 0.08)",
+          trackA: "#17080d",
+          trackB: "#0b0507",
+        },
+        shader: {
+          ember: [0.40, 0.03, 0.12],
+          glow: [1.0, 0.18, 0.36],
+          core: [1.0, 0.90, 0.94],
+        },
+      },
+      ice: {
+        label: "Ice White",
+        css: {
+          accentText: "#e5e7eb",
+          glowStrong: "rgba(226, 232, 240, 0.58)",
+          glowMid: "rgba(226, 232, 240, 0.48)",
+          glowSoft: "rgba(241, 245, 249, 0.2)",
+          gridLine: "rgba(226, 232, 240, 0.055)",
+          trackA: "#111214",
+          trackB: "#090a0b",
+        },
+        shader: {
+          ember: [0.18, 0.20, 0.26],
+          glow: [0.64, 0.72, 0.86],
+          core: [1.0, 1.0, 1.0],
+        },
+      },
+    };
+
+    function readStoredTheme() {
+      const queryTheme = pageParams.get("theme");
+      if (queryTheme) return queryTheme;
+      try {
+        return localStorage.getItem("ultracode-color-template") || "violet";
+      } catch {
+        return "violet";
+      }
+    }
+
+    function writeStoredTheme(themeKey) {
+      if (pageParams.has("theme")) return;
+      try {
+        localStorage.setItem("ultracode-color-template", themeKey);
+      } catch {
+        // file:// previews can disable localStorage; theme switching should still work.
+      }
+    }
+
+    let currentTheme = THEMES[readStoredTheme()] ?? THEMES.violet;
+    let currentThemeKey = readStoredTheme() in THEMES ? readStoredTheme() : "violet";
+    let focusedThemeIndex = 0;
+
+    function setCssVar(name, value) {
+      document.documentElement.style.setProperty(name, value);
+    }
+
+    function applyTheme(themeKey) {
+      currentThemeKey = themeKey in THEMES ? themeKey : "violet";
+      currentTheme = THEMES[currentThemeKey];
+      setCssVar("--accent-text", currentTheme.css.accentText);
+      setCssVar("--accent-glow-strong", currentTheme.css.glowStrong);
+      setCssVar("--accent-glow-mid", currentTheme.css.glowMid);
+      setCssVar("--accent-glow-soft", currentTheme.css.glowSoft);
+      setCssVar("--grid-line", currentTheme.css.gridLine);
+      setCssVar("--track-bg-a", currentTheme.css.trackA);
+      setCssVar("--track-bg-b", currentTheme.css.trackB);
+      themeSwatchEl.style.background = `linear-gradient(135deg, ${currentTheme.css.accentText}, ${currentTheme.css.glowMid})`;
+      themeLabelEl.textContent = currentTheme.label;
+      writeStoredTheme(currentThemeKey);
+      syncThemeOptions();
+      if (gl && cachedActive) ensureLoop();
+    }
+
+    function themeKeys() {
+      return Object.keys(THEMES);
+    }
+
+    function syncThemeOptions() {
+      [...themeMenuEl.querySelectorAll(".theme-option")].forEach((option) => {
+        const selected = option.dataset.themeKey === currentThemeKey;
+        option.classList.toggle("selected", selected);
+        option.setAttribute("aria-selected", String(selected));
+      });
+    }
+
+    function setMenuOpen(open) {
+      themeSwitcherEl.classList.toggle("open", open);
+      themeTriggerEl.setAttribute("aria-expanded", String(open));
+      if (open) {
+        focusedThemeIndex = Math.max(0, themeKeys().indexOf(currentThemeKey));
+        setFocusedThemeOption(focusedThemeIndex);
+      } else {
+        clearFocusedThemeOption();
+      }
+    }
+
+    function clearFocusedThemeOption() {
+      [...themeMenuEl.querySelectorAll(".theme-option")].forEach((option) => {
+        option.classList.remove("focused");
+      });
+    }
+
+    function setFocusedThemeOption(index) {
+      const keys = themeKeys();
+      focusedThemeIndex = (index + keys.length) % keys.length;
+      clearFocusedThemeOption();
+      const option = themeMenuEl.querySelector(`[data-theme-key="${keys[focusedThemeIndex]}"]`);
+      option?.classList.add("focused");
+    }
+
+    Object.entries(THEMES).forEach(([key, theme]) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.className = "theme-option";
+      option.dataset.themeKey = key;
+      option.setAttribute("role", "option");
+      option.innerHTML = `
+        <span class="theme-option-swatch" aria-hidden="true"></span>
+        <span class="theme-option-label"></span>
+        <span class="theme-option-check" aria-hidden="true"></span>
+      `;
+      option.querySelector(".theme-option-swatch").style.color = theme.css.accentText;
+      option.querySelector(".theme-option-swatch").style.background =
+        `linear-gradient(135deg, ${theme.css.accentText}, ${theme.css.glowMid})`;
+      option.querySelector(".theme-option-label").textContent = theme.label;
+      option.addEventListener("click", () => {
+        applyTheme(key);
+        setMenuOpen(false);
+        themeTriggerEl.focus({ preventScroll: true });
+      });
+      option.addEventListener("mouseenter", () => {
+        focusedThemeIndex = themeKeys().indexOf(key);
+        setFocusedThemeOption(focusedThemeIndex);
+      });
+      themeMenuEl.append(option);
+    });
+
+    themeTriggerEl.addEventListener("click", () => {
+      setMenuOpen(!themeSwitcherEl.classList.contains("open"));
+    });
+
+    themeTriggerEl.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        setMenuOpen(true);
+        setFocusedThemeOption(
+          focusedThemeIndex + (event.key === "ArrowDown" ? 1 : -1)
+        );
+      } else if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        setMenuOpen(!themeSwitcherEl.classList.contains("open"));
+      } else if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    });
+
+    themeMenuEl.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMenuOpen(false);
+        themeTriggerEl.focus({ preventScroll: true });
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (!themeSwitcherEl.classList.contains("open")) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        setFocusedThemeOption(
+          focusedThemeIndex + (event.key === "ArrowDown" ? 1 : -1)
+        );
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        const key = themeKeys()[focusedThemeIndex];
+        applyTheme(key);
+        setMenuOpen(false);
+        themeTriggerEl.focus({ preventScroll: true });
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        setMenuOpen(false);
+        themeTriggerEl.focus({ preventScroll: true });
+      }
+    });
+
+    document.addEventListener("pointerdown", (event) => {
+      if (!themeSwitcherEl.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    });
+    let gl = null;
+    let rafId = null;
+    let resizeObserver = null;
+    let resizeDebounce = null;
+    let loopRunning = false;
+    let idleFrames = 0;
+    let wasActive = false;
+    let ultraStart = null;
+    const MAX_IDLE = 180;
+
+    let simProg = null;
+    let blurProg = null;
+    let compProg = null;
+    let vao = null;
+    let vbo = null;
+    let programsReady = false;
+    let simA = null;
+    let simB = null;
+    let blurH = null;
+    let blurV = null;
+
+    const U = {
+      simTime: null,
+      simSlider: null,
+      simElapsed: null,
+      simEmber: null,
+      simGlow: null,
+      simCore: null,
+      simBack: null,
+      blurDir: null,
+      blurExt: null,
+      blurTex: null,
+      blurRes: null,
+      compScene: null,
+      compGlow: null,
+    };
+
+    let sliderValue = window.location.hash === "#ultracode" ? 100 : 70;
+    sliderEl.value = String(sliderValue);
+    let cachedActive = sliderValue >= 100;
+    let cachedSlider = sliderValue / 100;
+    let isAnimating = false;
+    let timer = null;
+    let previousStatusLabel = statusLabel();
+
+    function isActive() {
+      return sliderValue >= 100;
+    }
+
+    function isFull() {
+      return sliderValue === 100;
+    }
+
+    function statusLabel() {
+      const v = sliderValue;
+      if (v < 33) return "Low";
+      if (v < 66) return "Medium";
+      if (v < 100) return "High";
+      return "Ultracode";
+    }
+
+    function clearAnimation() {
+      if (timer != null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      isAnimating = false;
+      statusTextEl.removeAttribute("data-ghost");
+      statusTextEl.removeAttribute("data-ghost-active");
+    }
+
+    function playStatusMorph(fromLabel, fromActive = false) {
+      clearAnimation();
+      statusTextEl.dataset.ghost = fromLabel || statusTextValueEl.textContent || "";
+      statusTextEl.dataset.ghostActive = String(fromActive);
+      void statusTextEl.offsetWidth;
+      isAnimating = true;
+      timer = setTimeout(() => {
+        isAnimating = false;
+        timer = null;
+        statusTextEl.removeAttribute("data-ghost");
+        statusTextEl.removeAttribute("data-ghost-active");
+        renderUi();
+      }, 340);
+    }
+
+    function playFlipUp() {
+      const fromLabel = statusTextValueEl.textContent || previousStatusLabel;
+      playStatusMorph(fromLabel, fromLabel === "Ultracode");
+    }
+
+    function renderUi() {
+      const active = isActive();
+      const label = statusLabel();
+      statusTextValueEl.textContent = label;
+      statusTextEl.className = [
+        "status-text",
+        active ? "glowing" : "",
+        isAnimating ? "morphing" : "",
+      ].join(" ");
+      sliderEl.className = active ? "glowing" : "";
+      trackWrapperEl.className = [
+        "track-wrapper",
+        active ? "active" : "",
+        isFull() ? "full" : "",
+      ].join(" ");
+
+      const p = Math.min(sliderValue + 2, 100);
+      const mask = `linear-gradient(to right, black 0%, black ${p}%, transparent ${p}%)`;
+      canvasEl.style.maskImage = mask;
+      canvasEl.style.webkitMaskImage = mask;
+    }
+
+    function updateState(nextValue) {
+      const oldStatus = previousStatusLabel;
+      const oldActive = oldStatus === "Ultracode";
+      sliderValue = Number.parseInt(nextValue, 10);
+      cachedSlider = sliderValue / 100;
+      cachedActive = isActive();
+
+      const nextStatus = statusLabel();
+      if (nextStatus !== oldStatus) {
+        playStatusMorph(oldStatus, oldActive);
+      }
+      previousStatusLabel = nextStatus;
+
+      if (cachedActive && ultraStart == null) {
+        ultraStart = performance.now();
+      } else if (!cachedActive) {
+        ultraStart = null;
+      }
+      if (cachedActive) ensureLoop();
+      renderUi();
+    }
+
+    sliderEl.addEventListener("input", (event) => {
+      updateState(event.target.value);
+    });
+
+    function onContextLost(event) {
+      event.preventDefault();
+    }
+
+    function onContextRestored() {
+      programsReady = false;
+      compilePrograms();
+      if (programsReady) {
+        resize();
+        if (cachedActive) ensureLoop();
+      }
+    }
+    function init() {
+      const ctx = canvasEl.getContext("webgl2", {
+        preserveDrawingBuffer: false,
+        antialias: false,
+      });
+      if (!ctx) {
+        console.warn("WebGL2 not supported");
+        return;
+      }
+
+      gl = ctx;
+      canvasEl.addEventListener("webglcontextlost", onContextLost);
+      canvasEl.addEventListener("webglcontextrestored", onContextRestored);
+
+      compilePrograms();
+      if (!programsReady) return;
+
+      resizeObserver = new ResizeObserver(() => {
+        clearTimeout(resizeDebounce);
+        resizeDebounce = setTimeout(resize, 80);
+      });
+      resizeObserver.observe(canvasEl);
+      resize();
+    }
+
+    function resize() {
+      if (!gl || !canvasEl) return;
+      const rect = canvasEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const dpr = window.devicePixelRatio;
+      canvasEl.width = Math.round(rect.width * dpr);
+      canvasEl.height = Math.round(rect.height * dpr);
+
+      destroyFBOs();
+      createFBOs();
+    }
+
+    function compileShader(type, src) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        console.error(gl.getShaderInfoLog(sh));
+        gl.deleteShader(sh);
+        return null;
+      }
+      return sh;
+    }
+
+    function linkProgram(vsSrc, fsSrc) {
+      const v = compileShader(gl.VERTEX_SHADER, vsSrc);
+      const f = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+      if (!v || !f) return null;
+      const p = gl.createProgram();
+      gl.attachShader(p, v);
+      gl.attachShader(p, f);
+      gl.bindAttribLocation(p, 0, "a_pos");
+      gl.linkProgram(p);
+      gl.deleteShader(v);
+      gl.deleteShader(f);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        console.error(gl.getProgramInfoLog(p));
+        return null;
+      }
+      return p;
+    }
+
+    function compilePrograms() {
+      if (!gl) return;
+
+      simProg = linkProgram(VERT, FRAG_SIM);
+      blurProg = linkProgram(VERT, FRAG_BLUR);
+      compProg = linkProgram(VERT, FRAG_COMP);
+      if (!simProg || !blurProg || !compProg) return;
+
+      vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+        gl.STATIC_DRAW
+      );
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+      U.simTime = gl.getUniformLocation(simProg, "u_time");
+      U.simSlider = gl.getUniformLocation(simProg, "u_slider");
+      U.simElapsed = gl.getUniformLocation(simProg, "u_elapsed");
+      U.simEmber = gl.getUniformLocation(simProg, "u_ember");
+      U.simGlow = gl.getUniformLocation(simProg, "u_glow");
+      U.simCore = gl.getUniformLocation(simProg, "u_core");
+      U.simBack = gl.getUniformLocation(simProg, "u_back");
+      U.blurDir = gl.getUniformLocation(blurProg, "u_dir");
+      U.blurExt = gl.getUniformLocation(blurProg, "u_ext");
+      U.blurTex = gl.getUniformLocation(blurProg, "u_tex");
+      U.blurRes = gl.getUniformLocation(blurProg, "u_res");
+      U.compScene = gl.getUniformLocation(compProg, "u_scene");
+      U.compGlow = gl.getUniformLocation(compProg, "u_glow");
+
+      programsReady = true;
+    }
+
+    function makeFBO() {
+      const fbo = gl.createFramebuffer();
+      const tex = gl.createTexture();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        canvasEl.width,
+        canvasEl.height,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        null
+      );
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      return { fbo, tex };
+    }
+
+    function createFBOs() {
+      if (!gl || !canvasEl) return;
+      simA = makeFBO();
+      simB = makeFBO();
+      blurH = makeFBO();
+      blurV = makeFBO();
+    }
+
+    function destroyFBO(entry) {
+      if (!gl || !entry) return;
+      gl.deleteFramebuffer(entry.fbo);
+      gl.deleteTexture(entry.tex);
+    }
+
+    function destroyFBOs() {
+      destroyFBO(simA);
+      simA = null;
+      destroyFBO(simB);
+      simB = null;
+      destroyFBO(blurH);
+      blurH = null;
+      destroyFBO(blurV);
+      blurV = null;
+    }
+
+    function destroyPrograms() {
+      if (!gl) return;
+      if (simProg) {
+        gl.deleteProgram(simProg);
+        simProg = null;
+      }
+      if (blurProg) {
+        gl.deleteProgram(blurProg);
+        blurProg = null;
+      }
+      if (compProg) {
+        gl.deleteProgram(compProg);
+        compProg = null;
+      }
+      if (vao) {
+        gl.deleteVertexArray(vao);
+        vao = null;
+      }
+      if (vbo) {
+        gl.deleteBuffer(vbo);
+        vbo = null;
+      }
+      programsReady = false;
+    }
+    function ensureLoop() {
+      if (!simA || !simB) {
+        resize();
+        if (!simA || !simB) return;
+      }
+      if (loopRunning) {
+        idleFrames = 0;
+        return;
+      }
+
+      loopRunning = true;
+      idleFrames = 0;
+      wasActive = false;
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, simA.fbo);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, simB.fbo);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      rafId = requestAnimationFrame(render);
+    }
+
+    function render(t) {
+      const active = cachedActive;
+
+      if (!active && !wasActive) {
+        if (++idleFrames > MAX_IDLE) {
+          loopRunning = false;
+          rafId = null;
+          return;
+        }
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+
+      idleFrames = 0;
+
+      if (active && !wasActive) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, simA.fbo);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, simB.fbo);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      wasActive = active;
+
+      const elapsed = active
+        ? (performance.now() - (ultraStart || 0)) / 1000
+        : -1.0;
+      const sv = cachedSlider;
+
+      gl.viewport(0, 0, canvasEl.width, canvasEl.height);
+      gl.bindVertexArray(vao);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, simB.fbo);
+      gl.useProgram(simProg);
+      gl.uniform1f(U.simTime, t * 0.001);
+      gl.uniform1f(U.simSlider, sv);
+      gl.uniform1f(U.simElapsed, elapsed);
+      gl.uniform3f(U.simEmber, ...currentTheme.shader.ember);
+      gl.uniform3f(U.simGlow, ...currentTheme.shader.glow);
+      gl.uniform3f(U.simCore, ...currentTheme.shader.core);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, simA.tex);
+      gl.uniform1i(U.simBack, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+      gl.useProgram(blurProg);
+      gl.uniform2f(U.blurRes, canvasEl.width, canvasEl.height);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, blurH.fbo);
+      gl.uniform2f(U.blurDir, 1.0, 0.0);
+      gl.uniform1f(U.blurExt, 1.0);
+      gl.bindTexture(gl.TEXTURE_2D, simB.tex);
+      gl.uniform1i(U.blurTex, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, blurV.fbo);
+      gl.uniform2f(U.blurDir, 0.0, 1.0);
+      gl.uniform1f(U.blurExt, 0.0);
+      gl.bindTexture(gl.TEXTURE_2D, blurH.tex);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.useProgram(compProg);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, simB.tex);
+      gl.uniform1i(U.compScene, 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, blurV.tex);
+      gl.uniform1i(U.compGlow, 1);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+      const tmp = simA;
+      simA = simB;
+      simB = tmp;
+
+      rafId = requestAnimationFrame(render);
+    }
+
+    const initialThemeKey = readStoredTheme();
+    applyTheme(initialThemeKey in THEMES ? initialThemeKey : "violet");
+    if (pageParams.get("menu") === "open") {
+      setMenuOpen(true);
+    }
+    init();
+    if (cachedActive) {
+      ultraStart = performance.now();
+      playFlipUp();
+      ensureLoop();
+    }
+    renderUi();
+  </script>
+</body>
+</html>
