@@ -18,6 +18,7 @@ Modes:
 from __future__ import annotations
 
 import argparse
+import ctypes
 import math
 import os
 import sys
@@ -26,7 +27,7 @@ _SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # skills/t
 if _SKILL not in sys.path:
     sys.path.insert(0, _SKILL)
 
-from ui.core import BOLD, Canvas, get_theme  # noqa: E402
+from ui.core import BOLD, Canvas, get_theme, truncate, width as _cell_width  # noqa: E402
 
 THEME = get_theme("dashboard")
 
@@ -240,7 +241,7 @@ def _paint_shimmer(cv, x, row, text, t, bg=None):
         cv.set(x + i, row, ch, fg=fg, bg=b, attrs=BOLD)
 
 
-def _wash_bg(cv, origin_col, origin_row, travel, phase=0.0):
+def _wash_bg(cv, origin_col, origin_row, travel, phase=0.0, max_row=R_SUB):
     """The ultracode glow expands RADIALLY (四处扩展) from the ultracode marker:
     a growing disk. This composes the ENGINE's ``field.Ripple`` primitive — there
     is ZERO inline ripple math here. We build one Ripple (origin at the marker,
@@ -251,9 +252,13 @@ def _wash_bg(cv, origin_col, origin_row, travel, phase=0.0):
     spreads in ALL directions (left/right AND up/down), not just horizontally. Cells
     with d>travel are left untouched by the sample (EMPTY) → the disk visibly grows
     out from the center over time. ``phase`` drifts the cosine bands so it also
-    ripples as it spreads. travel large ⇒ fills the whole panel."""
+    ripples as it spreads. travel large ⇒ fills the slider region.
+
+    ``max_row`` caps the wash to the slider group (through the sublabel row): the
+    blank separator and the hint row below it stay CLEAN — real Claude Code never
+    highlights the ``←/→ · Enter · Esc`` hint, only the Faster/track/stages band."""
     rip = make_ripple(origin_col, travel, phase)
-    for row in range(BLOCK_H):
+    for row in range(min(BLOCK_H, max_row + 1)):
         for col in range(cv.w):
             s = rip.sample(col, row, 0.0)     # engine returns the band bg; alpha 0 = untouched
             if s.alpha <= 0.0 or s.bg is None:
@@ -278,10 +283,13 @@ def render_frame(stage: str, t: float = 0.0, full_width: int = 0) -> Canvas:
     tri = lay["trianglePositions"][sel]
     track = lay["trackChars"]
 
-    # Canvas fills the terminal width (full_width) so the top border & ripple can
-    # span edge-to-edge; falls back to just fitting the content. bg=None so blank
-    # cells emit NO background color (transparent → terminal's own bg), not #0E1016.
-    W = max(full_width, lay["width"] + 4, len(MAX_WARNING) + 2)
+    # Canvas width = the terminal width when known (full_width), so the top border
+    # & ripple span edge-to-edge AND no row ever exceeds the terminal — a row wider
+    # than the window wraps in the terminal, shoving everything down and corrupting
+    # the bottom-docked layout (that was the MAX-warning "cut off" + the jitter).
+    # When full_width is 0 (unknown), fall back to fitting the content.
+    # bg=None so blank cells emit NO background (transparent → terminal's own bg).
+    W = full_width if full_width > 0 else max(lay["width"] + 4, len(MAX_WARNING) + 2)
     cv = Canvas(W, BLOCK_H, bg=None)
     # Center the slider GROUP (Faster/Smarter, track, stages, sublabel) within the
     # full width. Effort/hint/border keep their own left positions; only the slider
@@ -375,17 +383,65 @@ def render_frame(stage: str, t: float = 0.0, full_width: int = 0) -> Canvas:
     # (R_SUB slot) — ultracode shows "xhigh + workflows" (inside the block);
     # max shows its warning line here (dim gray). Only one at a time.
     if stage == "max":
-        cv.put_text(GI, R_SUB, MAX_WARNING[:W - GI], fg=GRAY, bg=None)
+        # Warning line: anchor near the slider group (GI), but SLIDE LEFT as far as
+        # col 3 when needed so the whole sentence fits on screen; only truncate (by
+        # DISPLAY width, ellipsis) if the terminal is narrower than the text itself.
+        # Old code sliced by char count at a fixed GI indent → the tail ("for the
+        # hardest tasks.") fell off the right edge on a narrow window.
+        wtext = MAX_WARNING
+        need = _cell_width(wtext)
+        indent = min(GI, max(3, W - need - 1))
+        cv.put_text(indent, R_SUB, truncate(wtext, max(0, W - indent - 1)),
+                    fg=GRAY, bg=None)
     else:
         sub = lay["sublabel"]
         sc = cv.cell(sub["start"] + GI, R_SUB)
         if sc is not None and sc.bg in _XDR_SET:
             txt(R_SUB, sub["start"] + GI, sub["text"])
 
-    # (hint) — fixed bottom row; white on wash where covered, else dim
+    # (hint) — fixed bottom row, DIM GRAY, never highlighted. The wash is now
+    # capped above this row (see _wash_bg max_row), so it always reads as the
+    # plain gray hint like real Claude Code — no violet block behind it.
     hint = "←/→ to adjust · Enter to confirm · Esc to cancel"
-    txt(R_HINT, 3, hint)   # bottom-left, indented ~3 cols
+    cv.put_text(3, R_HINT, hint, fg=GRAY, bg=None)   # bottom-left, indented ~3 cols
     return cv
+
+
+def hit_regions(cols):
+    """Clickable geometry for mouse selection: for terminal width *cols*, return
+    ``(GI, labelStarts, labels)`` so the input layer can map a click column to a
+    stage. Mirrors render_frame's centering EXACTLY (same GI math)."""
+    lay = build_layout()
+    W = cols if cols > 0 else max(lay["width"] + 4, len(MAX_WARNING) + 2)
+    group_w = len(lay["trackChars"])
+    GI = max(0, (W - group_w) // 2)
+    return GI, lay["labelStarts"], [l[1] for l in lay["levels"]]
+
+
+def hit_test(mx, my, win_top=0):
+    """Map a mouse click at buffer coords (mx,my) to a stage index, or None.
+
+    The selector is bottom-docked: its block occupies window rows
+    ``[top, top+BLOCK_H)`` where ``top = lines-BLOCK_H``. ``win_top`` is the
+    console window's top row in buffer coords (0 on POSIX / alt-screen). Any click
+    inside the block snaps to the nearest stage label column (forgiving UX)."""
+    cols, lines = _term_size()
+    top = max(0, lines - BLOCK_H)
+    block_top = win_top + top
+    if not (block_top <= my < block_top + BLOCK_H):
+        return None
+    GI, starts, labels = hit_regions(cols)
+    best, bestd = None, 1e9
+    for i, label in enumerate(labels):
+        x0 = starts[i] + GI
+        x1 = x0 + _cell_width(label)
+        if x0 <= mx < x1:
+            return i
+        c = (x0 + x1) / 2.0
+        d = abs(mx - c)
+        if d < bestd:
+            bestd, best = d, i
+    return best if bestd <= 8 else None
 
 
 # ── terminal control + CLI ───────────────────────────────────────────────
@@ -419,18 +475,25 @@ def _term_size():
         return 120, 30
 
 
-def _compose_centered(stage, t):
+def _compose_centered(stage, t, clear=False):
     """Real Claude layout: the selector is BOTTOM-DOCKED — the hint is the last
     terminal row, the block stacks upward, the top ▔ border sits above Effort.
     Full-width, transparent blanks. Each row absolutely positioned so nothing
-    scrolls or stacks between frames."""
+    scrolls or stacks between frames.
+
+    NO per-frame ``\\x1b[2J``: clearing the whole screen every 1/30s is exactly the
+    flicker you saw on cmd (the terminal blanks, then repaints). Instead we repaint
+    IN PLACE — cursor to each row's absolute origin, write it, then ``\\x1b[K`` to
+    erase to end-of-line so stale trailing cells vanish without a full clear. The
+    one-time ``\\x1b[2J`` is emitted once by the caller before the loop starts."""
     cols, lines = _term_size()
-    cv = render_frame(stage, t, full_width=cols)   # full-width: border spans terminal
+    cv = render_frame(stage, t, full_width=cols)   # width==cols: never wider than term
     top = max(0, lines - BLOCK_H)                  # BOTTOM-DOCK: last block row = last line
     body = cv.to_ansi().split("\n")
-    out = ["\x1b[2J"]                              # clear once
+    out = ["\x1b[2J"] if clear else []             # full clear only on first paint
     for i, row in enumerate(body):
-        out.append(f"\x1b[{top + i + 1};1H" + row)  # absolute row, col 1
+        # absolute row/col, draw, then clear to EOL so no stale glyphs linger
+        out.append(f"\x1b[{top + i + 1};1H" + row + "\x1b[0m\x1b[K")
     # park cursor at home; NO trailing newline (a newline on the last row scrolls)
     return "".join(out) + "\x1b[0m\x1b[H"
 
@@ -438,37 +501,143 @@ def _compose_centered(stage, t):
 def render_once(stage, frame):
     _enable_vt()
     t = (frame % 3) / 3.0
-    sys.stdout.write(_compose_centered(stage, t))   # absolute-positioned, no trailing newline
+    sys.stdout.write(_compose_centered(stage, t, clear=True))   # absolute-positioned, no trailing newline
     sys.stdout.flush()
 
 
-def _read_key():
-    if os.name == "nt":
-        import msvcrt
-        ch = msvcrt.getwch()
-        if ch in ("\r", "\n"):
-            return "enter"
-        if ch in ("\x1b", "q", "Q"):
+# ── unified blocking input: keyboard + MOUSE, both platforms ──────────────
+# Real Claude Code's TUI is keyboard-only; the user wants OUR port to also accept
+# mouse clicks on a stage label (otherwise a narrow window can hide the selection).
+# We take over raw console input so a left-click delivers ("click", col, row) which
+# hit_test() maps to a stage. Windows: ReadConsoleInputW with ENABLE_MOUSE_INPUT
+# (QuickEdit OFF, else clicks are swallowed by mark-select). POSIX: SGR mouse mode
+# (\x1b[?1000h;1006h) parsed from the escape stream.
+if os.name == "nt":
+    from ctypes import wintypes  # noqa: E402
+
+    _STD_INPUT = -10
+    _ENABLE_WINDOW_INPUT = 0x0008
+    _ENABLE_MOUSE_INPUT = 0x0010
+    _ENABLE_EXTENDED_FLAGS = 0x0080
+    _KEY_EVENT, _MOUSE_EVENT = 0x0001, 0x0002
+    _VK = {0x25: "left", 0x27: "right", 0x0D: "enter", 0x1B: "esc"}
+
+    class _COORD(ctypes.Structure):
+        _fields_ = [("X", ctypes.c_short), ("Y", ctypes.c_short)]
+
+    class _KEY_REC(ctypes.Structure):
+        _fields_ = [("bKeyDown", ctypes.c_int), ("wRepeatCount", ctypes.c_ushort),
+                    ("wVirtualKeyCode", ctypes.c_ushort),
+                    ("wVirtualScanCode", ctypes.c_ushort),
+                    ("uChar", ctypes.c_wchar), ("dwControlKeyState", ctypes.c_uint)]
+
+    class _MOUSE_REC(ctypes.Structure):
+        _fields_ = [("dwMousePosition", _COORD), ("dwButtonState", ctypes.c_uint),
+                    ("dwControlKeyState", ctypes.c_uint), ("dwEventFlags", ctypes.c_uint)]
+
+    class _IR_UNION(ctypes.Union):
+        _fields_ = [("KeyEvent", _KEY_REC), ("MouseEvent", _MOUSE_REC),
+                    ("_pad", ctypes.c_char * 20)]
+
+    class _INPUT_RECORD(ctypes.Structure):
+        _fields_ = [("EventType", ctypes.c_ushort), ("Event", _IR_UNION)]
+
+    _k32 = ctypes.windll.kernel32
+
+    def _mouse_setup():
+        """Enable mouse+window input on the console; return the handle and the
+        original mode so we can restore it. QuickEdit (extended flags) is turned
+        OFF so left-clicks are reported to us instead of starting a text-select."""
+        h = _k32.GetStdHandle(_STD_INPUT)
+        old = wintypes.DWORD()
+        _k32.GetConsoleMode(h, ctypes.byref(old))
+        new = (_ENABLE_EXTENDED_FLAGS | _ENABLE_WINDOW_INPUT | _ENABLE_MOUSE_INPUT)
+        _k32.SetConsoleMode(h, new)
+        return h, old.value
+
+    def _mouse_restore(h, old):
+        try:
+            _k32.SetConsoleMode(h, old)
+        except Exception:
+            pass
+
+    def _win_top():
+        """Top row of the console WINDOW in screen-buffer coords — mouse Y is in
+        buffer coords, our block is docked to the window, so we offset by this."""
+        class _SBI(ctypes.Structure):
+            _fields_ = [("dwSize", _COORD), ("dwCursorPosition", _COORD),
+                        ("wAttributes", ctypes.c_ushort),
+                        ("srWindow", ctypes.c_short * 4),
+                        ("dwMaximumWindowSize", _COORD)]
+        h = _k32.GetStdHandle(-11)  # STD_OUTPUT
+        sbi = _SBI()
+        if _k32.GetConsoleScreenBufferInfo(h, ctypes.byref(sbi)):
+            return sbi.srWindow[1]  # Top
+        return 0
+
+    def _read_event(h):
+        """Block for one console event; return a key string, ('click',x,y), or None."""
+        rec = _INPUT_RECORD()
+        n = wintypes.DWORD()
+        if not _k32.ReadConsoleInputW(h, ctypes.byref(rec), 1, ctypes.byref(n)) or n.value == 0:
+            return None
+        if rec.EventType == _KEY_EVENT:
+            ke = rec.Event.KeyEvent
+            if not ke.bKeyDown:
+                return None
+            key = _VK.get(ke.wVirtualKeyCode)
+            if key:
+                return key
+            ch = ke.uChar
+            if ch in ("q", "Q"):
+                return "esc"
+            return {"h": "left", "a": "left", "l": "right", "d": "right"}.get(ch)
+        if rec.EventType == _MOUSE_EVENT:
+            me = rec.Event.MouseEvent
+            # click = button-down transition with left button (dwEventFlags 0)
+            if me.dwEventFlags == 0 and (me.dwButtonState & 0x1):
+                return ("click", me.dwMousePosition.X, me.dwMousePosition.Y)
+        return None
+
+
+def _read_event_posix(fd):
+    """Block for one input event on a raw POSIX tty with SGR mouse enabled.
+    Returns a key string, ('click',x,y) [0-based buffer coords], or None."""
+    ch = sys.stdin.read(1)
+    if ch in ("\r", "\n"):
+        return "enter"
+    if ch in ("q", "Q"):
+        return "esc"
+    if ch == "\x1b":
+        seq = sys.stdin.read(1)
+        if seq != "[":
             return "esc"
-        if ch in ("\x00", "\xe0"):
-            return {"K": "left", "M": "right"}.get(msvcrt.getwch())
-        return {"h": "left", "a": "left", "l": "right", "d": "right"}.get(ch)
-    import termios, tty
-    fd = sys.stdin.fileno()
-    old = termios.tcgetattr(fd)
-    try:
-        tty.setraw(fd)
-        ch = sys.stdin.read(1)
-        if ch in ("\r", "\n"):
-            return "enter"
-        if ch in ("q", "Q"):
-            return "esc"
-        if ch == "\x1b":
-            seq = sys.stdin.read(2)
-            return {"[D": "left", "[C": "right"}.get(seq, "esc")
-        return {"h": "left", "a": "left", "l": "right", "d": "right"}.get(ch)
-    finally:
-        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        rest = sys.stdin.read(1)
+        if rest in ("D",):
+            return "left"
+        if rest in ("C",):
+            return "right"
+        if rest == "<":  # SGR mouse: \x1b[<b;x;yM/m
+            buf = ""
+            while True:
+                c = sys.stdin.read(1)
+                if c in ("M", "m"):
+                    break
+                buf += c
+            try:
+                b, x, y = (int(v) for v in buf.split(";"))
+            except ValueError:
+                return None
+            if c == "M" and (b & 0x3) == 0:  # left button press
+                return ("click", x - 1, y - 1)  # SGR is 1-based
+            return None
+        return "esc"
+    return {"h": "left", "a": "left", "l": "right", "d": "right"}.get(ch)
+
+
+
+MOUSE_ON = "\x1b[?1000h\x1b[?1006h"   # POSIX: enable click reporting (SGR)
+MOUSE_OFF = "\x1b[?1000l\x1b[?1006l"
 
 
 def interactive(start="low"):
@@ -483,37 +652,73 @@ def interactive(start="low"):
     result = {"v": None}
     stop = threading.Event()
 
-    def loop():
-        nonlocal idx
-        while not stop.is_set():
-            k = _read_key()
-            if k == "left":
-                idx = max(0, idx - 1)
-            elif k == "right":
-                idx = min(len(names) - 1, idx + 1)
-            elif k == "enter":
-                result["v"] = names[idx]; stop.set()
-            elif k == "esc":
-                stop.set()
+    # win_top offsets mouse buffer-Y → window rows (Windows only; 0 elsewhere).
+    win_top = _win_top() if os.name == "nt" else 0
+
+    def apply(ev):
+        """Fold one input event into the selection. Clicks snap to the nearest
+        stage via hit_test; keys move/confirm/cancel as before."""
+        nonlocal idx, win_top
+        if ev is None:
+            return
+        if isinstance(ev, tuple) and ev[0] == "click":
+            hit = hit_test(ev[1], ev[2], win_top)
+            if hit is not None:
+                idx = hit
+            return
+        if ev == "left":
+            idx = max(0, idx - 1)
+        elif ev == "right":
+            idx = min(len(names) - 1, idx + 1)
+        elif ev == "enter":
+            result["v"] = names[idx]; stop.set()
+        elif ev == "esc":
+            stop.set()
+
+    if os.name == "nt":
+        h, old_mode = _mouse_setup()
+
+        def loop():
+            while not stop.is_set():
+                apply(_read_event(h))
+    else:
+        import termios, tty
+        fd = sys.stdin.fileno()
+        old_tty = termios.tcgetattr(fd)
+        tty.setraw(fd)
+
+        def loop():
+            while not stop.is_set():
+                apply(_read_event_posix(fd))
 
     w = sys.stdout.write
     try:
-        w(ALT_ENTER); w(HIDE); w("\x1b[2J"); sys.stdout.flush()
+        w(ALT_ENTER); w(HIDE)
+        if os.name != "nt":
+            w(MOUSE_ON)
+        w("\x1b[2J"); sys.stdout.flush()
         threading.Thread(target=loop, daemon=True).start()
         uc_t0 = time.perf_counter()   # clock for the ultracode expansion
         prev_idx = idx
+        first = True
         while not stop.is_set():
-            # Restart the expansion clock each time the selection ENTERS
-            # ultracode, so the ripple spreads from the marker afresh every time.
+            # Restart the expansion clock each time the selection CHANGES so the
+            # ripple spreads from the marker afresh every time (keyboard or click).
             if idx != prev_idx:
                 uc_t0 = time.perf_counter()
                 prev_idx = idx
+                win_top = _win_top() if os.name == "nt" else 0  # window may have scrolled
             t = time.perf_counter() - uc_t0   # seconds since landing on this stage
-            w(HOME)
-            w(_compose_centered(names[idx], t))   # absolute-positioned; no scroll/stack
+            w(_compose_centered(names[idx], t, clear=first))   # in-place repaint; clear once
+            first = False
             sys.stdout.flush()
             time.sleep(1 / 30.0)
     finally:
+        if os.name == "nt":
+            _mouse_restore(h, old_mode)
+        else:
+            w(MOUSE_OFF)
+            termios.tcsetattr(fd, termios.TCSADRAIN, old_tty)
         w("\x1b[0m"); w(SHOW); w(ALT_LEAVE); sys.stdout.flush()
     print(f"Set effort level to {result['v']}" if result["v"] else "cancelled")
 
